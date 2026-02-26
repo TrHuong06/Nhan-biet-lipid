@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thí nghiệm: Phép thử Nhũ tương</title>
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --accent-color: #2980b9;
+            --bg-color: #ecf0f1;
+            --tube-glass: rgba(230, 240, 255, 0.25);
+            --tube-border: rgba(255, 255, 255, 0.8);
+            --water-color: rgba(200, 230, 255, 0.5);
+            --alcohol-color: rgba(255, 255, 255, 0.15);
+            --oil-color: #f1c40f;
+            --mixed-solution: rgba(255, 253, 208, 0.6); 
+            --emulsion-color: rgba(255, 255, 255, 0.95);
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            display: flex;
+            background-color: var(--bg-color);
+            color: #333;
+            overflow: hidden; /* Tránh thanh cuộn khi animation chạy */
+        }
+
+        /* --- CỘT TRÁI (INFO & CONTROLS) --- */
+        .sidebar {
+            flex: 1; /* Chiếm 50% không gian */
+            min-width: 400px; /* Đảm bảo không quá nhỏ */
+            background: #fff;
+            padding: 30px 40px; /* Tăng khoảng cách lề */
+            box-shadow: 5px 0 20px rgba(0,0,0,0.05);
+            display: flex;
+            flex-direction: column;
+            justify-content: center; /* Căn giữa nội dung theo chiều dọc */
+            z-index: 20;
+            overflow-y: auto;
+        }
+
+        .header { margin-bottom: 20px; }
+        .header h2 { 
+            margin-top: 0; 
+            color: var(--primary-color); 
+            font-size: 1.8rem; 
+            border-bottom: 3px solid #eee; 
+            padding-bottom: 15px;
+        }
+        
+        .step-list { list-style: none; padding: 0; margin: 20px 0; }
+        .step-item {
+            padding: 20px; 
+            margin-bottom: 15px; 
+            border-radius: 10px;
+            border-left: 6px solid #bdc3c7; 
+            background: #f8f9fa;
+            transition: all 0.3s; 
+            font-size: 1rem; 
+            line-height: 1.6;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.02);
+        }
+        .step-item.active {
+            border-left-color: var(--accent-color); 
+            background: #ebf5fb;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05); 
+            transform: scale(1.02);
+        }
+        .step-item h4 { margin: 0 0 8px 0; color: var(--accent-color); font-weight: 700; font-size: 1.1rem; }
+
+        /* Hộp giải thích kết quả */
+        #observation-box {
+            display: none; 
+            margin-bottom: 20px; 
+            padding: 20px;
+            background: #fff8e1; 
+            border: 2px solid #ffe0b2; 
+            border-left: 6px solid #ff9800;
+            border-radius: 8px; 
+            font-size: 1rem; 
+            color: #5d4037;
+            animation: fadeIn 0.5s;
+        }
+
+        .controls { display: flex; gap: 15px; margin-top: 20px; }
+        button {
+            flex: 1; padding: 18px; border: none; border-radius: 8px;
+            cursor: pointer; font-weight: 700; font-size: 1.1rem; transition: all 0.2s;
+            text-transform: uppercase; letter-spacing: 0.5px;
+        }
+        #btn-next { background-color: var(--accent-color); color: white; box-shadow: 0 5px 0 #1a5276; }
+        #btn-next:hover { background-color: #3498db; transform: translateY(-2px); box-shadow: 0 7px 0 #1a5276; }
+        #btn-next:active { transform: translateY(2px); box-shadow: 0 2px 0 #1a5276; }
+        #btn-next:disabled { background-color: #bdc3c7; box-shadow: none; cursor: not-allowed; transform: none; }
+        #btn-reset { background-color: #95a5a6; color: white; }
+        #btn-reset:hover { background-color: #7f8c8d; }
+
+        /* --- CỘT PHẢI (SÂN KHẤU) --- */
+        .stage {
+            flex: 1; /* Chiếm 50% không gian còn lại */
+            background: radial-gradient(circle at center, #34495e 0%, #2c3e50 100%);
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            border-left: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .table {
+            position: absolute; bottom: 0; width: 100%; height: 25%;
+            background: #5d4037; border-top: 15px solid #4e342e; z-index: 1;
+            box-shadow: 0 -10px 30px rgba(0,0,0,0.5);
+        }
+
+        /* --- ỐNG NGHIỆM --- */
+        .tube-container {
+            position: absolute;
+            width: 70px; /* Tăng kích thước ống nghiệm để cân đối với khung hình lớn */
+            height: 240px;
+            bottom: 22%; 
+            z-index: 5;
+            transition: transform 1s;
+        }
+
+        #tube1-container {
+            left: calc(50% - 150px);
+            /* Điểm xoay: Góc trên bên phải */
+            transform-origin: 100% 10%; 
+        }
+
+        #tube2-container {
+            left: calc(50% + 50px);
+        }
+
+        .tube {
+            width: 100%; height: 100%;
+            border: 3px solid var(--tube-border); border-top: none;
+            border-radius: 0 0 35px 35px;
+            background: var(--tube-glass);
+            position: relative; overflow: hidden;
+            box-shadow: inset 15px 0 20px rgba(255,255,255,0.1), 8px 8px 15px rgba(0,0,0,0.3);
+        }
+
+        .liquid {
+            position: absolute; bottom: 0; left: 0;
+            width: 100%; height: 0%;
+            transition: height 1s ease, background-color 1s ease;
+        }
+        .liquid::before {
+            content: ''; position: absolute; top: -8px; left: 0; width: 100%; height: 16px;
+            background: inherit; border-radius: 50%; opacity: 0.8;
+        }
+
+        #tube1 .liquid { background: var(--alcohol-color); }
+        #tube2 .liquid { height: 35%; background: var(--water-color); }
+
+        .label {
+            position: absolute; bottom: -60px; width: 180px; left: -55px;
+            text-align: center; color: #fff; font-size: 1.1rem; font-weight: bold;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.8); pointer-events: none;
+            background: rgba(0,0,0,0.4); padding: 6px; border-radius: 6px;
+        }
+
+        /* --- PIPET --- */
+        .pipette-container {
+            position: absolute; top: -200px; left: calc(50% - 115px);
+            width: 30px; height: 180px;
+            display: flex; flex-direction: column; align-items: center;
+            z-index: 10; opacity: 1; transition: top 0.8s ease;
+        }
+        .pipette-bulb {
+            width: 35px; height: 50px; background: #e74c3c;
+            border-radius: 50% 50% 10% 10%; box-shadow: inset -4px 0 6px rgba(0,0,0,0.2);
+        }
+        .pipette-body {
+            width: 10px; height: 110px; background: rgba(255,255,255,0.8);
+            border: 1px solid rgba(255,255,255,0.9); border-bottom: none;
+        }
+        .pipette-tip {
+            width: 0; height: 0; 
+            border-left: 6px solid transparent; border-right: 6px solid transparent;
+            border-top: 20px solid rgba(255,255,255,0.8);
+        }
+
+        .drop {
+            position: absolute; width: 16px; height: 16px;
+            background: var(--oil-color); border-radius: 50% 50% 50% 0;
+            transform: rotate(45deg); left: calc(50% - 115px); top: 180px;
+            opacity: 0; z-index: 8;
+        }
+
+        /* --- DÒNG CHẢY --- */
+        .stream {
+            position: absolute;
+            width: 4px; 
+            height: 0;
+            background: var(--mixed-solution);
+            
+            /* Tọa độ tính toán lại dựa trên kích thước mới */
+            /* Ống 1 (trái) cách tâm 150px, rộng 70px -> Mép phải tại -80px */
+            /* Ống 2 (phải) cách tâm 50px. */
+            /* Animation dịch chuyển 130px */
+            
+            left: calc(50% + 55px); 
+            top: calc(50% - 85px); 
+
+            z-index: 4; 
+            opacity: 0;
+            transform-origin: top; 
+            border-radius: 0 0 2px 2px;
+            transition: height 0.4s ease, opacity 0.2s;
+        }
+
+        .oil-bubble {
+            position: absolute; width: 18px; height: 18px;
+            background: var(--oil-color); border-radius: 50%;
+            box-shadow: inset -3px -3px 3px rgba(0,0,0,0.1);
+            bottom: 45%; left: 50%; opacity: 0; transition: opacity 0.5s;
+        }
+
+        /* --- ANIMATIONS --- */
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes squeeze { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(0.8, 0.9); } }
+        @keyframes dropFall { 0% { top: 180px; opacity: 1; transform: rotate(45deg) scale(1); } 100% { top: 450px; opacity: 0; transform: rotate(45deg) scale(1); } }
+        
+        @keyframes shake {
+            0% { transform: rotate(0deg); } 20% { transform: rotate(20deg); } 40% { transform: rotate(-20deg); }
+            60% { transform: rotate(10deg); } 80% { transform: rotate(-10deg); } 100% { transform: rotate(0deg); }
+        }
+
+        @keyframes pourTouch {
+            0% { transform: translate(0, 0) rotate(0deg); }
+            20% { 
+                /* X: 130px (Khoảng cách giữa 2 ống), Y: -10px, Rotate: 100deg */
+                transform: translate(130px, -10px) rotate(100deg); 
+            }
+            80% { transform: translate(130px, -10px) rotate(100deg); }
+            100% { transform: translate(0, 0) rotate(0deg); }
+        }
+
+        .squeezing { animation: squeeze 0.4s ease-in-out; }
+        .dropping { animation: dropFall 0.6s linear forwards; }
+        .shaking { animation: shake 0.6s ease-in-out 3; }
+        .pouring { animation: pourTouch 4s ease-in-out forwards; }
+        
+        .emulsion { background: var(--emulsion-color) !important; box-shadow: inset 0 0 40px #eee; }
+
+    </style>
+</head>
+<body>
+
+    <!-- CỘT TRÁI -->
+    <div class="sidebar">
+        <div class="header">
+            <h2>Nhận biết Lipid</h2>
+            <p style="font-size: 1.1rem; color: #7f8c8d;">Thí nghiệm: Phép thử Nhũ tương</p>
+        </div>
+
+        <ul class="step-list">
+            <li class="step-item active" id="step1-desc">
+                <h4>Bước 1: Hòa tan Lipid</h4>
+                Cho hai giọt dầu ăn vào trong ống nghiệm cùng với 5 mL cồn tuyệt đối rồi lắc mạnh cho đến khi dầu hoà tan hoàn toàn.
+            </li>
+            <li class="step-item" id="step2-desc">
+                <h4>Bước 2: Tạo nhũ tương</h4>
+                Rót dung dịch này sang ống nghiệm chứa vài mL nước.
+            </li>
+            <li class="step-item" id="step3-desc">
+                <h4>Bước 3: Quan sát</h4>
+                Quan sát màu sắc: Huyền phù màu trắng sữa xuất hiện. Nếu không chứa lipid, dung dịch sẽ trong suốt.
+            </li>
+        </ul>
+
+        <div id="observation-box"></div>
+
+        <div class="controls">
+            <button id="btn-reset" onclick="resetExperiment()">Làm lại</button>
+            <button id="btn-next" onclick="nextStep()">Thực hiện Bước 1</button>
+        </div>
+    </div>
+
+    <!-- CỘT PHẢI -->
+    <div class="stage">
+        
+        <div class="pipette-container" id="pipette">
+            <div class="pipette-bulb" id="bulb"></div>
+            <div class="pipette-body"></div>
+            <div class="pipette-tip"></div>
+        </div>
+
+        <div class="drop" id="drop1"></div>
+        <div class="drop" id="drop2"></div>
+
+        <div class="stream" id="stream"></div>
+
+        <!-- Ống 1 -->
+        <div class="tube-container" id="tube1-container">
+            <div class="tube" id="tube1">
+                <div class="liquid" id="liquid1">
+                    <div class="oil-bubble" style="left: 30%; bottom: 10%;"></div>
+                    <div class="oil-bubble" style="left: 60%; bottom: 20%;"></div>
+                    <div class="oil-bubble" style="left: 45%; bottom: 40%;"></div>
+                </div>
+            </div>
+            <div class="label">Ống 1 (Cồn)</div>
+        </div>
+
+        <!-- Ống 2 -->
+        <div class="tube-container" id="tube2-container">
+            <div class="tube" id="tube2">
+                <div class="liquid" id="liquid2"></div>
+            </div>
+            <div class="label">Ống 2 (Nước)</div>
+        </div>
+
+        <div class="table"></div>
+    </div>
+
+    <script>
+        let currentStep = 0;
+        const btnNext = document.getElementById('btn-next');
+        const descItems = document.querySelectorAll('.step-item');
+        const obsBox = document.getElementById('observation-box');
+
+        const pipette = document.getElementById('pipette');
+        const bulb = document.getElementById('bulb');
+        const drop1 = document.getElementById('drop1');
+        const drop2 = document.getElementById('drop2');
+        
+        const tube1Container = document.getElementById('tube1-container');
+        const liquid1 = document.getElementById('liquid1');
+        const liquid2 = document.getElementById('liquid2');
+        const bubbles = document.querySelectorAll('.oil-bubble');
+        const stream = document.getElementById('stream');
+
+        function updateSidebar(stepIndex) {
+            descItems.forEach((item, index) => {
+                if(index === stepIndex) {
+                    item.classList.add('active');
+                } else {
+                    item.classList.remove('active');
+                }
+            });
+        }
+
+        function animateDrop(dropElement, delay) {
+            setTimeout(() => {
+                bulb.classList.add('squeezing'); 
+                setTimeout(() => bulb.classList.remove('squeezing'), 400);
+                
+                dropElement.style.opacity = '1';
+                dropElement.classList.add('dropping');
+                
+                setTimeout(() => {
+                    let currentH = parseFloat(liquid1.style.height) || 0;
+                    if(currentH < 40) liquid1.style.height = '40%';
+                    bubbles.forEach(b => b.style.opacity = '1');
+                }, 500);
+
+                setTimeout(() => {
+                    dropElement.style.opacity = '0';
+                    dropElement.classList.remove('dropping');
+                }, 600);
+            }, delay);
+        }
+
+        function nextStep() {
+            currentStep++;
+
+            if (currentStep === 1) {
+                btnNext.disabled = true;
+                btnNext.innerText = "Đang nhỏ 2 giọt dầu...";
+                
+                pipette.style.top = '50px'; 
+
+                animateDrop(drop1, 1000);
+                animateDrop(drop2, 2000);
+
+                setTimeout(() => {
+                    pipette.style.top = '-200px'; 
+                    
+                    btnNext.innerText = "Đang lắc mạnh...";
+                    tube1Container.classList.add('shaking');
+
+                    setTimeout(() => {
+                        bubbles.forEach(b => b.style.opacity = '0');
+                        liquid1.style.backgroundColor = 'var(--mixed-solution)'; 
+                    }, 1000);
+
+                    setTimeout(() => {
+                        tube1Container.classList.remove('shaking');
+                        btnNext.disabled = false;
+                        btnNext.innerText = "Thực hiện Bước 2";
+                        updateSidebar(1); 
+                    }, 2000);
+
+                }, 3000);
+            } 
+            else if (currentStep === 2) {
+                btnNext.disabled = true;
+                btnNext.innerText = "Đang rót dung dịch...";
+                
+                tube1Container.classList.add('pouring');
+
+                // 1. Dòng chảy xuất hiện
+                setTimeout(() => {
+                    stream.style.opacity = '1';
+                    stream.style.height = '1px'; // Chảy ngắn ngay đầu miệng
+                }, 900);
+
+                // 2. Chuyển dịch chất lỏng
+                setTimeout(() => {
+                    liquid1.style.height = '5%'; 
+                    liquid2.style.height = '75%'; 
+                }, 1100);
+
+                // 3. Ngắt dòng
+                setTimeout(() => {
+                    stream.style.height = '0px';
+                }, 3000);
+                setTimeout(() => {
+                    stream.style.opacity = '0';
+                }, 3200);
+
+                // 4. Kết thúc
+                setTimeout(() => {
+                    tube1Container.classList.remove('pouring');
+                    btnNext.disabled = false;
+                    btnNext.innerText = "Quan sát (Bước 3)";
+                    updateSidebar(2);
+                }, 4000);
+            }
+            else if (currentStep === 3) {
+                liquid2.classList.add('emulsion'); 
+                
+                obsBox.style.display = 'block';
+                obsBox.innerHTML = `
+                    <strong>Hiện tượng:</strong><br>
+                    Huyền phù màu trắng sữa xuất hiện trong ống nghiệm. Các giọt huyền phù phản xạ và hấp thụ ánh sáng, làm cho dung dịch trở nên trắng như những đám mây.<br><br>
+                    <strong>Giải thích:</strong><br>
+                    Nếu dung dịch cồn không chứa triglyceride thì cồn sẽ hoà tan trong nước và dung dịch trong suốt. Do có dầu ăn (lipid), lipid tách ra khỏi cồn khi gặp nước tạo thành nhũ tương.
+                `;
+                
+                btnNext.innerText = "Hoàn thành";
+                btnNext.disabled = true;
+            }
+        }
+
+        function resetExperiment() {
+            currentStep = 0;
+            
+            btnNext.disabled = false;
+            btnNext.innerText = "Thực hiện Bước 1";
+            obsBox.style.display = 'none';
+            updateSidebar(0);
+
+            pipette.style.top = '-200px';
+            drop1.classList.remove('dropping'); drop1.style.opacity = '0';
+            drop2.classList.remove('dropping'); drop2.style.opacity = '0';
+            
+            tube1Container.classList.remove('shaking', 'pouring');
+            tube1Container.style.transform = 'none';
+            liquid1.style.height = '0%';
+            liquid1.style.backgroundColor = 'var(--alcohol-color)';
+            bubbles.forEach(b => b.style.opacity = '0');
+
+            liquid2.style.height = '35%';
+            liquid2.classList.remove('emulsion');
+            
+            stream.style.opacity = '0';
+            stream.style.height = '0';
+        }
+    </script>
+</body>
+</html>
